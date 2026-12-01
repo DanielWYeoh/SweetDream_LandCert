@@ -42,6 +42,10 @@ function showView(name) {
   if (location.hash !== `#${viewName}`) {
     history.replaceState(null, "", `#${viewName}`);
   }
+
+  if (viewName === "map") {
+    loadMapRecords();
+  }
 }
 
 $("#menu-toggle").addEventListener("click", () =>
@@ -63,6 +67,143 @@ $$("[data-go]").forEach((button) =>
 // reach the laptop backend instead of trying to call the phone's own localhost.
 const API_BASE =
   window.LANCERT_API_BASE || `${window.location.protocol}//${window.location.hostname}:3000`;
+
+let mapRecords = [];
+let mapCurrentRecord = null;
+let mapMode = "Map";
+let mapHasLoaded = false;
+
+function validMapCoordinates(record) {
+  const latitude = Number(record?.latitude);
+  const longitude = Number(record?.longitude);
+  return Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    latitude >= -90 && latitude <= 90 &&
+    longitude >= -180 && longitude <= 180 &&
+    !(latitude === 0 && longitude === 0);
+}
+
+function updateGoogleMap(record) {
+  const frame = $("#map-google-embed");
+  const openLink = $("#map-open-google");
+
+  if (!validMapCoordinates(record)) {
+    frame.src = "https://www.google.com/maps?q=Indonesia&output=embed";
+    openLink.href = "https://www.google.com/maps";
+    $("#map-load-status").textContent = "This certificate has no usable coordinates in the database.";
+    return;
+  }
+
+  const latitude = Number(record.latitude);
+  const longitude = Number(record.longitude);
+  const query = `${latitude},${longitude}`;
+  const mapType = mapMode === "Satellite" ? "k" : "m";
+  frame.src = `https://www.google.com/maps?q=${encodeURIComponent(query)}&z=17&t=${mapType}&output=embed`;
+  openLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  $("#map-load-status").textContent = "Location loaded from the LANCERT MySQL record.";
+}
+
+function renderMapRecord(record) {
+  if (!record) return;
+  mapCurrentRecord = record;
+  $("#map-location-title").textContent = record.location || "Registered land location";
+  $("#map-certificate").textContent = record.certificate_number || "—";
+  $("#map-land-type").textContent = record.land_type || "Not recorded";
+  $("#map-area").textContent = record.area || "Not recorded";
+  $("#map-location").textContent = record.location || "Not recorded";
+  $("#map-coordinates").textContent = validMapCoordinates(record)
+    ? `${Number(record.latitude).toFixed(6)}, ${Number(record.longitude).toFixed(6)}`
+    : "Coordinates not available";
+  $("#map-verified-at").textContent = formatVerifiedAt(record.verified_at);
+
+  const status = $("#map-status");
+  status.textContent = record.status || "Unknown";
+  status.classList.toggle("is-verified", record.status === "Verified");
+  $("#map-certificate-select").value = record.certificate_number;
+  updateGoogleMap(record);
+}
+
+function populateMapPicker(records) {
+  const picker = $("#map-certificate-select");
+  picker.replaceChildren();
+  if (!records.length) {
+    picker.add(new Option("No matching certificates found", ""));
+    return;
+  }
+  records.forEach((record) => {
+    const label = `${record.certificate_number} — ${record.location || "Location not recorded"}`;
+    picker.add(new Option(label, record.certificate_number));
+  });
+}
+
+async function loadMapRecords(search = "") {
+  const status = $("#map-load-status");
+  status.textContent = "Loading registered certificates from MySQL...";
+  try {
+    const query = search ? `?search=${encodeURIComponent(search)}` : "";
+    const response = await fetch(`${API_BASE}/api/map/certificates${query}`);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Unable to load map records.");
+
+    mapRecords = Array.isArray(payload) ? payload : [];
+    populateMapPicker(mapRecords);
+    if (!mapRecords.length) {
+      mapCurrentRecord = null;
+      $("#map-location-title").textContent = "No matching certificate";
+      ["map-certificate", "map-land-type", "map-area", "map-location",
+       "map-coordinates", "map-verified-at"].forEach((id) => {
+        $(`#${id}`).textContent = "—";
+      });
+      $("#map-status").textContent = "Not found";
+      $("#map-google-embed").src = "https://www.google.com/maps?q=Indonesia&output=embed";
+      $("#map-open-google").href = "https://www.google.com/maps";
+      status.textContent = "No certificate matched your search.";
+      mapHasLoaded = true;
+      return;
+    }
+
+    const selected = mapCurrentRecord
+      ? mapRecords.find((item) => item.certificate_number === mapCurrentRecord.certificate_number)
+      : null;
+    renderMapRecord(selected || mapRecords[0]);
+    status.textContent = `${mapRecords.length} registered certificate(s) loaded.`;
+    mapHasLoaded = true;
+  } catch (error) {
+    status.textContent = "Could not connect to the LANCERT API.";
+    console.error("Map records could not be loaded:", error);
+    if (!mapHasLoaded) showNotice(
+      "Map connection unavailable",
+      "Make sure the LANCERT backend is running and connected to MySQL, then open the Map page again.",
+    );
+  }
+}
+
+$("#map-certificate-select").addEventListener("change", () => {
+  const selected = mapRecords.find(
+    (record) => record.certificate_number === $("#map-certificate-select").value,
+  );
+  if (selected) renderMapRecord(selected);
+});
+
+$("#map-search-button").addEventListener("click", () => {
+  loadMapRecords($("#map-search").value.trim());
+});
+
+$("#map-search").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    $("#map-search-button").click();
+  }
+});
+
+$$("[data-map-mode]").forEach((button) => {
+  button.addEventListener("click", () => {
+    mapMode = button.dataset.mapMode;
+    $$("[data-map-mode]").forEach((item) =>
+      item.classList.toggle("selected", item === button),
+    );
+    if (mapCurrentRecord) updateGoogleMap(mapCurrentRecord);
+  });
+});
 
 function extractTokenFromQrPayload(payload) {
   const value = String(payload || "").trim();
@@ -469,72 +610,6 @@ $("#download-summary").addEventListener("click", () => {
   anchor.remove();
 
   URL.revokeObjectURL(url);
-});
-
-$$("[data-map-mode]").forEach((button) =>
-  button.addEventListener("click", () => {
-    $$("[data-map-mode]").forEach((item) => item.classList.remove("selected"));
-
-    button.classList.add("selected");
-
-    const image = $("#map-image");
-
-    image.style.filter =
-      button.dataset.mapMode === "Satellite"
-        ? "saturate(1.12) contrast(1.05)"
-        : "saturate(.82)";
-  }),
-);
-
-let zoom = 1;
-
-$("#zoom-in").addEventListener("click", () => {
-  zoom = Math.min(zoom + 0.15, 1.75);
-  $("#map-image").style.transform = `scale(${zoom})`;
-});
-
-$("#zoom-out").addEventListener("click", () => {
-  zoom = Math.max(zoom - 0.15, 1);
-  $("#map-image").style.transform = `scale(${zoom})`;
-});
-
-$("#zoom-reset").addEventListener("click", () => {
-  zoom = 1;
-  $("#map-image").style.transform = `scale(${zoom})`;
-});
-
-$("#close-map-info").addEventListener("click", () => {
-  const info = $(".map-info");
-  info.hidden = true;
-
-  window.setTimeout(() => {
-    info.hidden = false;
-  }, 4000);
-});
-
-$("#map-search-button").addEventListener("click", () => {
-  const query = $("#map-search").value.trim();
-
-  if (query) {
-    $("#certificate-number").value = query;
-
-    showNotice(
-      "Map Search Demo",
-      `Search term "${query}" was copied into the certificate form. Real map search requires a map provider or backend.`,
-    );
-  } else {
-    showNotice(
-      "Search Land Parcels",
-      "Enter a search term or certificate number first.",
-    );
-  }
-});
-
-$("#map-search").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    $("#map-search-button").click();
-  }
 });
 
 $("#topic-tabs").addEventListener("click", (event) => {

@@ -68,6 +68,29 @@ app.get("/api/health", (_req, res) =>
   res.json({ status: "ok", service: "LANCERT API" }),
 );
 
+app.get("/api/map/certificates", (req, res) => {
+  const search = String(req.query.search || "").trim();
+  const mapFields = `certificate_number, land_type, area, location,
+    latitude, longitude, status, verified_at`;
+  let sql = `SELECT ${mapFields} FROM certificates WHERE 1 = 1`;
+  const values = [];
+
+  if (search) {
+    sql += " AND (certificate_number LIKE ? OR location LIKE ?)";
+    const term = `%${search}%`;
+    values.push(term, term);
+  }
+
+  sql += " ORDER BY verified_at DESC LIMIT 100";
+  db.query(sql, values, (err, rows) => {
+    if (err) {
+      console.error("Map certificate query failed:", err.message);
+      return res.status(500).json({ error: "Unable to load map records." });
+    }
+    res.json(rows);
+  });
+});
+
 app.get("/api/certificates/:number", (req, res) => {
   findCertificate(req.params.number, (err, rows) => {
     if (err) return res.status(500).json({ error: "Database query failed" });

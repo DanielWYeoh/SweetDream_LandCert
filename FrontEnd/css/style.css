@@ -797,102 +797,124 @@ h1 {
 .filter-button {
   padding: 7px 10px;
 }
+.map-record-picker {
+  display: grid;
+  grid-template-columns: auto minmax(220px, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+}
+.map-record-picker label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.map-record-picker select {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+#map-load-status {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 10px;
+}
 .map-canvas {
   position: relative;
-  height: 230px;
+  height: clamp(360px, 48vw, 590px);
   overflow: hidden;
-  border-radius: 8px;
-  background: #d8dfc7;
+  border-radius: 12px;
+  background: #e9e7df;
+  border: 1px solid var(--line);
 }
-.map-canvas > img {
+.map-canvas iframe {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  filter: saturate(0.8);
-}
-.map-polygon {
-  position: absolute;
-  left: 20%;
-  top: 20%;
-  width: 28%;
-  height: 45%;
-  background: #d4c35a52;
-  border: 2px solid #f8d64d;
-  transform: rotate(19deg);
-  clip-path: polygon(15% 0, 100% 12%, 83% 100%, 0 80%);
-}
-.map-area-label {
-  position: absolute;
-  left: 29%;
-  top: 44%;
-  background: #fffdf3;
-  padding: 7px;
-  border-radius: 5px;
-  font-size: 10px;
-  font-weight: 700;
-  box-shadow: 0 2px 7px #0002;
-}
-.map-zoom {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  display: grid;
-  background: white;
-  border-radius: 6px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px #0002;
-}
-.map-zoom button {
   border: 0;
-  background: white;
-  width: 31px;
-  height: 31px;
-  border-bottom: 1px solid #eee;
-  font-size: 17px;
 }
 .map-info {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  bottom: 8px;
-  width: 43%;
-  background: #fffdf7f5;
-  border-radius: 8px;
-  padding: 13px;
-  box-shadow: 0 3px 15px #0002;
-  overflow: auto;
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf7;
 }
-.map-info > b {
-  display: block;
-  font-size: 10px;
-  margin-bottom: 8px;
+.map-info-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
 }
-.map-close {
-  float: right;
-  border: 0;
-  background: transparent;
+.map-info-heading .eyebrow {
+  margin: 0 0 5px;
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+.map-info-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, serif;
   font-size: 18px;
 }
-.map-mini-image {
-  height: 53px;
-  border-radius: 5px;
-  background: url("../assets/land-parcels.jpg") center/cover;
-  margin-bottom: 8px;
+.map-status {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: #f3ead4;
+  color: #86601d;
+  font-size: 10px;
+  font-weight: 700;
 }
-.map-info dl {
-  font-size: 8px;
-  gap: 5px;
+.map-status.is-verified {
+  background: #e2f1e8;
+  color: #08744d;
 }
-.map-info .btn {
-  width: 100%;
-  padding: 8px 3px;
-  margin-top: 9px;
-  font-size: 9px;
+.map-record-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 16px;
+}
+.map-record-details > div { min-width: 0; }
+.map-record-details dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.map-record-details dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#map-open-google {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 40px;
+  padding: 9px 15px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
 }
 .map-disclaimer {
-  font-size: 9px;
+  margin: 12px 0 0;
   color: var(--muted);
-  margin: 8px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
 }
 .topic-tabs {
   display: flex;
@@ -1256,13 +1278,8 @@ h1 {
     grid-column: auto;
     min-height: 310px;
   }
-  .map-canvas {
-    height: 260px;
-  }
-  .map-info {
-    width: 48%;
-    padding: 10px;
-  }
+  .map-canvas { height: 360px; }
+  .map-info .map-record-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .article-card img {
     height: 110px;
   }
@@ -1316,9 +1333,9 @@ h1 {
     width: 27px;
     height: 27px;
   }
-  .map-info {
-    width: 55%;
-  }
+  .map-record-picker { grid-template-columns: 1fr; }
+  #map-load-status { grid-column: 1; }
+  .map-info-heading { flex-direction: column; }
   .article-grid {
     gap: 5px;
   }
@@ -1604,26 +1621,7 @@ h1 {
 .map-polygon {
   box-shadow: 0 0 0 1px #fff7;
 }
-.map-info {
-  width: min(390px, 37%);
-  top: 16px;
-  right: 16px;
-  bottom: 16px;
-  padding: 18px;
-  border: 1px solid #e6e0d2;
-  box-shadow: 0 8px 24px #172b2620;
-}
-.map-mini-image {
-  height: 100px;
-}
-.map-info dl {
-  font-size: 11px;
-  gap: 10px;
-}
-.map-info .btn {
-  font-size: 11px;
-  padding: 11px;
-}
+.map-info .map-record-details { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .map-disclaimer {
   margin-top: 12px;
   font-size: 11px;
@@ -1718,9 +1716,7 @@ h1 {
     width: calc(100% - 28px);
     margin-top: 18px;
   }
-  .map-info {
-    width: 42%;
-  }
+  .map-info .map-record-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .hero-grid {
@@ -1738,17 +1734,10 @@ h1 {
   .map-canvas {
     height: 420px;
   }
-  .map-info {
-    width: calc(100% - 20px);
-    left: 10px;
-    right: 10px;
-    top: auto;
-    bottom: 10px;
-    max-height: 48%;
-  }
-  .map-mini-image {
-    height: 54px;
-  }
+  .map-record-picker { grid-template-columns: 1fr; }
+  #map-load-status { grid-column: 1; }
+  .map-info .map-record-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .map-canvas { height: 390px; }
   .education-panel .article-grid {
     grid-template-columns: 1fr;
   }
@@ -2260,4 +2249,124 @@ h1 {
   .account-actions .btn {
     width: 100%;
   }
+}
+
+/* UI refinement: make small search controls and education topic tabs easier to see. */
+.search-icon {
+  font-size: 26px;
+  padding: 0 11px;
+  line-height: 1;
+}
+.search-submit,
+.scan-button {
+  min-width: 42px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.search-submit {
+  width: 42px;
+  height: 42px;
+  font-size: 25px;
+  border-radius: 8px;
+}
+.scan-button {
+  font-size: 22px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+#map-search {
+  min-height: 42px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+#map-search-button {
+  min-height: 42px;
+  padding: 10px 16px;
+  font-size: 12px;
+}
+.education-panel .topic-tabs {
+  gap: 7px;
+  padding: 4px 2px 12px;
+}
+.education-panel .topic-tabs button {
+  min-height: 40px;
+  padding: 10px 15px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 7px;
+  flex: 0 0 auto;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.education-panel .topic-tabs button:hover {
+  background: #e8eee9;
+  color: var(--green);
+}
+.education-panel .topic-tabs button.selected:hover {
+  background: var(--green);
+  color: #fff;
+}
+@media (max-width: 600px) {
+  .education-panel .topic-tabs button {
+    min-height: 42px;
+    padding: 10px 13px;
+    font-size: 11px;
+  }
+}
+
+
+/* Map toolbar controls: align the Map/Satellite switch with the search field. */
+.map-toolbar .segmented {
+  box-sizing: border-box;
+  height: 42px;
+  min-height: 42px;
+  padding: 3px;
+  align-items: stretch;
+  flex: 0 0 auto;
+}
+.map-toolbar .segmented button {
+  min-width: 48px;
+  min-height: 36px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  line-height: 1;
+  border-radius: 6px;
+}
+.map-toolbar #map-search {
+  box-sizing: border-box;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+.map-toolbar #map-search-button {
+  box-sizing: border-box;
+  height: 42px;
+  min-height: 42px;
+  min-width: 88px;
+  padding: 0 18px;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 8px;
+}
+#map-open-google {
+  display: inline-flex;
+  width: fit-content;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 10px;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .map-toolbar .segmented { height: 42px; }
+  .map-toolbar .segmented button { min-height: 36px; padding-inline: 12px; }
+  .map-toolbar #map-search-button { min-width: 82px; }
 }

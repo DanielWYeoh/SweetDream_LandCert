@@ -135,7 +135,7 @@
               <input
                 id="certificate-number"
                 required=""
-                value="CT-34.12.010.12345"
+                placeholder="Enter certificate number"
               />
               <button
                 aria-label="Clear certificate number"
@@ -158,7 +158,7 @@
               ▦ Scan QR Code
             </button>
           </form>
-          <small class="muted"> Example: CT-34.12.010.12345 </small>
+          <small class="muted">Enter the number exactly as printed on the certificate.</small>
         </article>
       </section>
       <section class="app-view flow-page" data-view="process" id="process">
@@ -528,7 +528,7 @@
               </div>
 
               <strong class="qr-certificate-number" id="account-qr-number"
-                >CT-34.12.010.12345</strong
+                >No certificate selected</strong
               ><small class="muted" id="account-qr-caption"
                 >QR image will be generated from the backend.</small
               >
@@ -562,53 +562,55 @@
         <article class="standalone-panel panel map-panel" id="map">
           <div class="section-title">
             <span class="step-number"> 1 </span>
-            <h2>Interactive Map</h2>
+            <h2>Interactive Google Map</h2>
           </div>
           <div class="map-toolbar">
-            <div class="segmented">
-              <button class="selected" data-map-mode="Map">Map</button>
-              <button data-map-mode="Satellite">Satellite</button>
+            <div class="segmented" aria-label="Map display mode">
+              <button class="selected" data-map-mode="Map" type="button">Map</button>
+              <button data-map-mode="Satellite" type="button">Satellite</button>
             </div>
-            <input
-              id="map-search"
-              placeholder="Search location or certificate number..."
-            />
-            <button
-              class="btn btn-outline filter-button"
-              id="map-search-button"
-            >
-              ⌕
-            </button>
+            <input id="map-search" type="search"
+              placeholder="Search certificate number or location..."
+              aria-label="Search certificate number or location" />
+            <button class="btn btn-outline filter-button" id="map-search-button" type="button">Search</button>
+          </div>
+          <div class="map-record-picker">
+            <label for="map-certificate-select">Registered land records</label>
+            <select id="map-certificate-select">
+              <option value="">Loading registered certificates...</option>
+            </select>
+            <span id="map-load-status" role="status">Connecting to LANCERT database...</span>
           </div>
           <div class="map-canvas">
-            <img alt="land" id="map-image" src="assets/land-int.jpg" />
-            <div class="map-polygon"></div>
-            <div class="map-area-label">1.250 m²</div>
-            <div class="map-zoom">
-              <button id="zoom-in">+</button>
-              <button id="zoom-reset">⌖</button>
-              <button id="zoom-out">−</button>
+            <iframe id="map-google-embed"
+              title="Google Maps location of the selected land certificate"
+              src="https://www.google.com/maps?q=Sleman%2C%20Yogyakarta&z=13&output=embed"
+              loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen></iframe>
+          </div>
+          <div class="map-info">
+            <div class="map-info-heading">
+              <div>
+                <p class="eyebrow">SELECTED PROPERTY</p>
+                <h3 id="map-location-title">Select a registered certificate</h3>
+              </div>
+              <span class="map-status" id="map-status">—</span>
             </div>
-            <div class="map-info">
-              <button class="map-close" id="close-map-info">×</button>
-              <b> Land Parcel Information </b>
-              <div class="map-mini-image"></div>
-              <dl>
-                <dt>Certificate Number</dt>
-                <dd id="map-certificate">CT-34.12.010.12345</dd>
-                <dt>Area</dt>
-                <dd>1.250 m²</dd>
-                <dt>Status</dt>
-                <dd class="success-text">Sample data</dd>
-              </dl>
-              <a class="btn btn-soft" data-navigate="enter" href="#enter">
-                View Details →
-              </a>
-            </div>
+            <dl class="map-record-details">
+              <div><dt>Certificate Number</dt><dd id="map-certificate">—</dd></div>
+              <div><dt>Land Title</dt><dd id="map-land-type">—</dd></div>
+              <div><dt>Land Area</dt><dd id="map-area">—</dd></div>
+              <div><dt>Location</dt><dd id="map-location">—</dd></div>
+              <div><dt>Coordinates</dt><dd id="map-coordinates">—</dd></div>
+              <div><dt>Verified At</dt><dd id="map-verified-at">—</dd></div>
+            </dl>
+            <a class="btn btn-primary" id="map-open-google"
+              href="https://www.google.com/maps" target="_blank"
+              rel="noopener noreferrer">Open in Google Maps ↗</a>
           </div>
           <p class="map-disclaimer">
-            This map is a UI mockup, not an official cadastral map or parcel
-            boundary.
+            Google Maps displays the registered coordinate only. It does not represent
+            an official cadastral boundary or prove land ownership.
           </p>
         </article>
       </section>

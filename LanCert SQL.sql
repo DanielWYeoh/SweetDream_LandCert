@@ -2,6 +2,10 @@
 CREATE DATABASE IF NOT EXISTS lancert_db;
 USE lancert_db;
 
+-- Remove obsolete duplicate demo records from the original database setup.
+DELETE FROM certificates
+WHERE certificate_number = 'CT-34.12.010.12345';
+
 CREATE TABLE IF NOT EXISTS certificates (
     id INT AUTO_INCREMENT PRIMARY KEY,
     certificate_number VARCHAR(100) NOT NULL UNIQUE,

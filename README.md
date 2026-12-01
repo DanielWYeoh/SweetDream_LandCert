@@ -1,54 +1,43 @@
-# LANCERT — QR Verification Update
+# LANCERT — Maps Update
 
-This package keeps the existing LANCERT frontend and backend, and updates QR generation/verification.
+This package keeps the existing LANCERT frontend and backend, and adds a Google Maps view for registered land records.
 
 ## What changed
 
-- QR content is now a verification URL containing a 48-character random opaque token.
-- The database stores only the SHA-256 hash of the token.
-- Generating a new QR for a certificate replaces its active token hash, so the previous QR is revoked.
-- Tokens expire after 365 days.
-- The Python QR uses medium error correction and a larger quiet zone to improve camera scanning.
-- The frontend scanner accepts either the LANCERT URL or a raw opaque token.
-- Opening the QR URL in a browser automatically sends the token to the LANCERT API.
+- Added an embedded Google Maps view centered on the selected certificate's coordinates.
+- Added **Map** and **Satellite** viewing modes.
+- Added search by certificate number or location.
+- Added a registered land records selector.
+- Added a selected property panel with certificate and location details.
+- Added an **Open in Google Maps** link for the selected location.
+- The backend retrieves map records from MySQL through `GET /api/map/certificates`.
+- The map API returns map-related fields and does not expose the owner's name.
 
-## 1. Apply the database migration once
-
-Open `BackEnd/LANCERT_QR_TOKEN_MIGRATION.sql` in MySQL Workbench, select the `lancert_db` connection, and run the script once.
-
-It adds:
-- `qr_token_hash`
-- `qr_token_issued_at`
-- `qr_token_expires_at`
-
-Do not run it a second time; the columns and index already exist after the first successful run.
-
-## 2. Install and run backend
+## 1. Install and run backend
 
 In a terminal opened inside `BackEnd`:
 
 ```powershell
-cd BackEnd
 npm install
-python -m pip install -r python_qr/requirements.txt
 npm start
 ```
 
 The API should report that it is connected to `lancert_db` and listening on port 3000.
 
-## 3. Run the frontend
+## 2. Run the frontend
 
 Open `FrontEnd/index.html` with VS Code Live Server.
 
 For laptop-only testing, `http://127.0.0.1:5500/FrontEnd/index.html` is fine.
 
-## 4. Test token rotation
+## 3. Use the Map page
 
-1. Generate QR A and save a copy.
-2. Generate QR B for the same certificate.
-3. Scan QR B: it should verify.
-4. Scan QR A: it should be rejected as invalid/revoked/expired.
+1. Open the **Map** page.
+2. Choose **Map** or **Satellite** view.
+3. Search by certificate number or location, or select a record from the registered land records list.
+4. Review the selected property details.
+5. Select **Open in Google Maps** to view its coordinates in Google Maps.
 
 ## Important security note
 
-This is a project/demo verification workflow, not an official land registry. The certificate creation endpoint and demo sign-in are not production-grade authorization. Before real deployment, add staff authentication/authorization, HTTPS, rate limiting, audit logging, proper user ownership checks, and a real trusted registry source.
+This is a project/demo map feature, not an official land registry. The map displays registered coordinate points only; it does not define or verify cadastral boundaries or prove land ownership. Before using real personal records, add staff authentication/authorization and user ownership checks. Keep `BackEnd/.env` private and do not include it in public/shared packages.

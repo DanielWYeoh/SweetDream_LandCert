@@ -53,11 +53,19 @@ function sha256(value) {
 }
 
 function buildVerificationUrl(req, token) {
-  const configured = process.env.FRONTEND_VERIFY_URL;
-  const origin = req.get("origin");
-  const base = configured || (origin
-    ? `${origin.replace(/\/$/, "")}/FrontEnd/index.html`
-    : "http://127.0.0.1:5500/FrontEnd/index.html");
+  // Prefer the page that called this API so LAN/phone QR codes use the same host.
+  const frontendPage = req.get("x-lancert-frontend") || req.get("referer");
+  let base = process.env.FRONTEND_VERIFY_URL || "http://127.0.0.1/index.html";
+  if (frontendPage) {
+    try {
+      const page = new URL(frontendPage);
+      if (["http:", "https:"].includes(page.protocol)) {
+        page.search = "";
+        page.hash = "home";
+        base = page.toString();
+      }
+    } catch (_) {}
+  }
   const url = new URL(base);
   url.searchParams.set("verify", token);
   url.hash = "home";
@@ -99,8 +107,6 @@ app.get("/api/certificates/:number", (req, res) => {
   });
 });
 
-// Demo-only certificate creation. Protect this endpoint with staff authentication
-// and an authorization workflow before any real deployment.
 app.post("/api/certificates", (req, res) => {
   const { owner_name, land_type, area, location, latitude, longitude } = req.body || {};
   const lat = Number(latitude);
@@ -139,87 +145,74 @@ app.post("/api/certificates", (req, res) => {
   );
 });
 
-// Each successful generation rotates the opaque token. The database stores only
-// its SHA-256 hash, so a previously generated QR becomes invalid after rotation.
+// Permanent QR: one stable token per certificate, stored in a dedicated table.
+// Repeated requests regenerate the PNG from the same URL and never rotate the token.
 app.get("/api/certificates/:number/qr.png", (req, res) => {
   findCertificate(req.params.number, (err, rows) => {
     if (err) return res.status(500).json({ error: "Database query failed" });
     if (!rows.length) return res.status(404).json({ error: "Certificate not found" });
 
     const record = rows[0];
-    const token = crypto.randomBytes(24).toString("hex"); // 48 hex chars
-    const tokenHash = sha256(token);
-    const verificationUrl = buildVerificationUrl(req, token);
-    const generator = path.join(__dirname, "python_qr", "generate_qr.py");
-    const python = process.env.PYTHON_COMMAND ||
-      (process.platform === "win32" ? "python" : "python3");
+    const getOrCreateToken = (callback) => {
+      db.query(
+        "SELECT qr_token FROM certificate_qr_codes WHERE certificate_id = ? AND is_active = 1 LIMIT 1",
+        [record.id],
+        (lookupError, existing) => {
+          if (lookupError) return callback(lookupError);
+          if (existing.length) return callback(null, existing[0].qr_token);
+          const token = crypto.randomBytes(24).toString("hex");
+          db.query(
+            "INSERT INTO certificate_qr_codes (certificate_id, qr_token, is_active) VALUES (?, ?, 1)",
+            [record.id, token],
+            (insertError) => {
+              if (!insertError) return callback(null, token);
+              // Handle two simultaneous first-time requests without rotating the token.
+              db.query(
+                "SELECT qr_token FROM certificate_qr_codes WHERE certificate_id = ? AND is_active = 1 LIMIT 1",
+                [record.id],
+                (retryError, retryRows) => callback(retryError || (!retryRows.length ? insertError : null), retryRows?.[0]?.qr_token),
+              );
+            },
+          );
+        },
+      );
+    };
 
-    execFile(
-      python,
-      [generator, verificationUrl],
-      { timeout: 15000, maxBuffer: 1024 * 1024 },
-      (generationError, stdout, stderr) => {
+    getOrCreateToken((tokenError, token) => {
+      if (tokenError || !token) {
+        console.error("Permanent QR token lookup failed:", tokenError?.message);
+        return res.status(500).json({ error: "Unable to load permanent QR token. Run the QR database migration." });
+      }
+      const verificationUrl = buildVerificationUrl(req, token);
+      const generator = path.join(__dirname, "python_qr", "generate_qr.py");
+      const python = process.env.PYTHON_COMMAND || (process.platform === "win32" ? "python" : "python3");
+      execFile(python, [generator, verificationUrl], { timeout: 15000, maxBuffer: 1024 * 1024 }, (generationError, stdout, stderr) => {
         if (generationError) {
           console.error("Python QR generation failed:", stderr || generationError.message);
-          return res.status(500).json({
-            error: "QR generation failed. Install python_qr/requirements.txt.",
-          });
+          return res.status(500).json({ error: "QR generation failed. Install python_qr/requirements.txt." });
         }
-
         const imagePath = stdout.trim();
         const outputDir = path.join(__dirname, "python_qr", "generated") + path.sep;
-        if (!imagePath.startsWith(outputDir)) {
-          return res.status(500).json({ error: "Invalid QR output path." });
-        }
-
-        // Save the new hash only after the PNG was generated successfully.
-        // This atomically makes every older QR for this certificate invalid.
-        db.query(
-          `UPDATE certificates
-           SET qr_token_hash = ?, qr_token_issued_at = NOW(),
-               qr_token_expires_at = DATE_ADD(NOW(), INTERVAL 365 DAY)
-           WHERE id = ?`,
-          [tokenHash, record.id],
-          (updateError, result) => {
-            if (updateError || !result.affectedRows) {
-              console.error("QR token activation failed:", updateError?.message || "No row updated");
-              return res.status(500).json({
-                error: "QR was generated but could not be activated. Run the QR token SQL migration.",
-              });
-            }
-
-            res.setHeader("Content-Type", "image/png");
-            res.setHeader("Cache-Control", "no-store, max-age=0");
-            res.sendFile(imagePath);
-          },
-        );
-      },
-    );
+        if (!imagePath.startsWith(outputDir)) return res.status(500).json({ error: "Invalid QR output path." });
+        res.setHeader("Content-Type", "image/png");
+        res.setHeader("Cache-Control", "no-store, max-age=0");
+        res.sendFile(imagePath);
+      });
+    });
   });
 });
 
 app.get("/api/verify-token/:token", (req, res) => {
   const token = String(req.params.token || "");
-  if (!/^[a-f0-9]{48}$/i.test(token)) {
-    return res.status(403).json({ error: "Invalid QR token." });
-  }
-
-  const tokenHash = sha256(token);
+  if (!/^[a-f0-9]{48}$/i.test(token)) return res.status(403).json({ error: "Invalid QR token." });
   const sql = `SELECT ${PUBLIC_FIELDS}
-    FROM certificates
-    WHERE qr_token_hash = ?
-      AND qr_token_expires_at IS NOT NULL
-      AND qr_token_expires_at > NOW()
-      AND status = 'Verified'
+    FROM certificate_qr_codes q
+    INNER JOIN certificates c ON c.id = q.certificate_id
+    WHERE q.qr_token = ? AND q.is_active = 1 AND c.status = 'Verified'
     LIMIT 1`;
-
-  db.query(sql, [tokenHash], (err, rows) => {
+  db.query(sql, [token], (err, rows) => {
     if (err) return res.status(500).json({ error: "Database query failed" });
-    if (!rows.length) {
-      return res.status(403).json({
-        error: "This QR code is invalid, revoked, or expired. Generate a new LANCERT QR code.",
-      });
-    }
+    if (!rows.length) return res.status(403).json({ error: "This QR code is invalid or has been revoked." });
     res.json(rows[0]);
   });
 });

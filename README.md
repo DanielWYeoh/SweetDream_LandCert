@@ -37,7 +37,3 @@ For laptop-only testing, `http://127.0.0.1:5500/FrontEnd/index.html` is fine.
 3. Search by certificate number or location, or select a record from the registered land records list.
 4. Review the selected property details.
 5. Select **Open in Google Maps** to view its coordinates in Google Maps.
-
-## Important security note
-
-This is a project/demo map feature, not an official land registry. The map displays registered coordinate points only; it does not define or verify cadastral boundaries or prove land ownership. Before using real personal records, add staff authentication/authorization and user ownership checks. Keep `BackEnd/.env` private and do not include it in public/shared packages.

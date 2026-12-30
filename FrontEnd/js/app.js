@@ -21,7 +21,7 @@ const validViews = [
   "account",
   "map",
   "education",
-  "help",
+  "news",
   "about",
 ];
 
@@ -355,7 +355,10 @@ $("#generate-account-qr").addEventListener("click", async () => {
 
     const endpoint = `${API_BASE}/api/certificates/${encodeURIComponent(number)}/qr.png`;
 
-    const response = await fetch(endpoint, { cache: "no-store" });
+    const response = await fetch(endpoint, {
+      cache: "no-store",
+      headers: { "X-LANCERT-Frontend": window.location.href },
+    });
 
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -466,25 +469,29 @@ function updateCertificateNumber(number) {
   return true;
 }
 
-$("#verification-form").addEventListener("submit", (event) => {
+$("#verification-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-
   if (!updateCertificateNumber($("#certificate-number").value)) return;
-
-  $("#process-status").textContent =
-    "Certificate number received. Ready to run the demo process.";
-
-  $("#progress-bar").style.width = "0%";
-  $("#progress-value").textContent = "0%";
-
-  $$("#process-list li").forEach((item, index) => {
-    item.classList.remove("complete");
-
-    const marker = item.querySelector("span");
-    if (marker) marker.textContent = String(index + 1);
-  });
-
-  showView("process");
+  const number = $("#certificate-number").value.trim();
+  const submitButton = $("#verification-form button[type=submit]");
+  submitButton.disabled = true;
+  submitButton.textContent = "Verifying...";
+  try {
+    const response = await fetch(`${API_BASE}/api/certificates/${encodeURIComponent(number)}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Verification failed (${response.status})`);
+    renderCertificateResult(data);
+    $("#result-status").querySelector("b").textContent = "Certificate Lookup Successful";
+    $("#result-status").querySelector("small").textContent = `Land Type: ${data.land_type} | Location: ${data.location}`;
+    $("#result-status").querySelector(".status-tag").textContent = data.status || "VERIFIED";
+    showView("result");
+  } catch (error) {
+    console.error("Certificate verification failed:", error);
+    showNotice("Verification Unavailable", error.message || "Cannot reach the LANCERT API.");
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerHTML = 'Verify Certificate <span>→</span>';
+  }
 });
 
 $("#clear-number").addEventListener("click", () => {
@@ -492,92 +499,6 @@ $("#clear-number").addEventListener("click", () => {
   $("#certificate-number").focus();
 });
 
-$("#run-verification").addEventListener("click", async () => {
-  const button = $("#run-verification");
-  const number = $("#certificate-number").value.trim();
-
-  if (!number) {
-    showView("enter");
-
-    showNotice(
-      "Certificate Number Required",
-      "Enter a certificate number first.",
-    );
-
-    return;
-  }
-
-  button.disabled = true;
-  button.textContent = "Verifying...";
-
-  let certificateData = null;
-  let hasError = false;
-
-  try {
-    const response = await fetch(
-      `${API_BASE}/api/certificates/${encodeURIComponent(number)}`,
-    );
-
-    if (!response.ok) {
-      hasError = true;
-    } else {
-      certificateData = await response.json();
-    }
-  } catch (error) {
-    console.error("Connection error:", error);
-    hasError = true;
-  }
-
-  const progressBar = $("#progress-bar");
-  const progressValue = $("#progress-value");
-  const processItems = $$("#process-list li");
-
-  let currentProgress = 0;
-  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  for (let i = 0; i < processItems.length; i++) {
-    const targetProgress = (i + 1) * 25;
-
-    while (currentProgress < targetProgress) {
-      currentProgress += 5;
-      progressBar.style.width = `${currentProgress}%`;
-      progressValue.textContent = `${currentProgress}%`;
-
-      await delay(70);
-    }
-
-    processItems[i].classList.add("complete");
-
-    const marker = processItems[i].querySelector("span");
-    if (marker) marker.textContent = "✓";
-  }
-
-  button.disabled = false;
-  button.innerHTML = "Run Verification <span>→</span>";
-
-  if (hasError || !certificateData) {
-    showView("enter");
-
-    showNotice(
-      "Not Found",
-      "This certificate number does not exist in the database.",
-    );
-
-    return;
-  }
-
-  renderCertificateResult(certificateData);
-
-  $("#result-status").querySelector("b").textContent =
-    "Verification Lookup Successful";
-
-  $("#result-status").querySelector("small").textContent =
-    `Land Type: ${certificateData.land_type} | Location: ${certificateData.location}`;
-
-  $("#result-status").querySelector(".status-tag").textContent = "VERIFIED";
-
-  showView("result");
-});
 
 $("#download-summary").addEventListener("click", () => {
   const number = $("#result-number").textContent;
@@ -696,92 +617,22 @@ async function handleScannedCode(scannedPayload) {
   const scannedToken = extractTokenFromQrPayload(scannedPayload);
   if (!/^[a-f0-9]{48}$/i.test(scannedToken)) {
     showView("enter");
-    showNotice(
-      "Unsupported QR Code",
-      "This QR code does not contain a valid LANCERT verification token.",
-    );
+    showNotice("Unsupported QR Code", "This QR code does not contain a valid LANCERT verification token.");
     return;
   }
-
-  showView("process");
-
-  $("#process-status").textContent =
-    "Verifying secure QR token with backend...";
-
-  const progressBar = $("#progress-bar");
-  const progressValue = $("#progress-value");
-  const processItems = $$("#process-list li");
-
-  progressBar.style.width = "0%";
-  progressValue.textContent = "0%";
-
-  processItems.forEach((item, index) => {
-    item.classList.remove("complete");
-
-    const marker = item.querySelector("span");
-    if (marker) marker.textContent = String(index + 1);
-  });
-
-  let certificateData = null;
-  let hasError = false;
-
   try {
-    const response = await fetch(
-      `${API_BASE}/api/verify-token/${encodeURIComponent(scannedToken)}`,
-    );
-
-    if (!response.ok) {
-      hasError = true;
-    } else {
-      certificateData = await response.json();
-    }
+    const response = await fetch(`${API_BASE}/api/verify-token/${encodeURIComponent(scannedToken)}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "QR verification failed.");
+    renderCertificateResult(data);
+    $("#result-status").querySelector("b").textContent = "Certificate Lookup Successful";
+    $("#result-status").querySelector("small").textContent = `Land Type: ${data.land_type} | Location: ${data.location}`;
+    $("#result-status").querySelector(".status-tag").textContent = data.status || "VERIFIED";
+    showView("result");
   } catch (error) {
-    console.error("Connection error:", error);
-    hasError = true;
-  }
-
-  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  let currentProgress = 0;
-
-  for (let i = 0; i < processItems.length; i++) {
-    const targetProgress = (i + 1) * 25;
-
-    while (currentProgress < targetProgress) {
-      currentProgress += 5;
-      progressBar.style.width = `${currentProgress}%`;
-      progressValue.textContent = `${currentProgress}%`;
-
-      await delay(50);
-    }
-
-    processItems[i].classList.add("complete");
-
-    const marker = processItems[i].querySelector("span");
-    if (marker) marker.textContent = "✓";
-  }
-
-  if (hasError || !certificateData) {
     showView("enter");
-
-    showNotice(
-      "Security Warning",
-      "This QR code is invalid, fake, or has been tampered with!",
-    );
-
-    return;
+    showNotice("QR Verification Failed", error.message || "The QR code could not be verified.");
   }
-
-  renderCertificateResult(certificateData);
-
-  $("#result-status").querySelector("b").textContent =
-    "Certificate Lookup Successful";
-
-  $("#result-status").querySelector("small").textContent =
-    `Land Type: ${certificateData.land_type} | Location: ${certificateData.location}`;
-
-  $("#result-status").querySelector(".status-tag").textContent = "VERIFIED";
-
-  showView("result");
 }
 
 const scanBtn = document.getElementById("start-scan-btn");
@@ -808,6 +659,10 @@ const requestedView = location.hash.slice(1);
 const signedIn = sessionStorage.getItem("lancertDemoSignedIn") === "true";
 
 showView(validViews.includes(requestedView) ? requestedView : "home");
+
+// A phone camera opening a permanent QR URL verifies it immediately.
+const initialQrToken = new URLSearchParams(window.location.search).get("verify");
+if (initialQrToken) handleScannedCode(initialQrToken);
 
 // A phone's native camera opens the URL embedded in the QR. The query token
 // is automatically sent to the backend and verified in this same website.
